@@ -1,0 +1,9 @@
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+.wrangler/
+.preview-*/
+node_modules/
+__pycache__/
+rodi-terminal-pages.zip
