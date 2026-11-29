@@ -76,7 +76,7 @@ async function ownerCommand(parent,cmd,arg) {
   }
   try {
     if (cmd==="logout") {
-      const response=await fetch("/api/logout",{method:"POST"});
+      const response=await fetchApi("/api/logout",{method:"POST"});
       if (!response.ok) throw Error();
       ++sessionCheck;
       setOwner(0);
@@ -84,7 +84,7 @@ async function ownerCommand(parent,cmd,arg) {
       return;
     }
     box.textContent=t("Loading…","Загрузка…");
-    const response=await fetch("/api/admin",{cache:"no-store"});
+    const response=await fetchApi("/api/admin",{cache:"no-store"});
     if (generation !== ownerGeneration) return;
     if (response.status===401) { setOwner(0); line(parent,t("Sign in with admin.","Войдите командой admin.")); return; }
     if (!response.ok) throw Error();

@@ -219,8 +219,26 @@ async function hasSession(request, secret) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const portfolio = url.origin === "https://api.rodi.sh" &&
+      request.headers.get("Origin") === "https://rodi.sh";
+    if (!portfolio || !url.pathname.startsWith("/api/")) return handleRequest(request, env, ctx);
+    const response = request.method === "OPTIONS"
+      ? new Response(null, {status:204})
+      : await handleRequest(request, env, ctx, true);
+    const result = new Response(response.body, response);
+    result.headers.set("Access-Control-Allow-Origin","https://rodi.sh");
+    result.headers.set("Access-Control-Allow-Credentials","true");
+    result.headers.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");
+    result.headers.set("Access-Control-Allow-Headers","Authorization, Content-Type");
+    result.headers.append("Vary","Origin");
+    return result;
+  }
+};
+
+async function handleRequest(request, env, ctx, portfolio = false) {
+    const url = new URL(request.url);
     if (url.pathname === "/api/login") {
-      if (request.method !== "POST" || request.headers.get("Origin") !== url.origin) return json({},403);
+      if (request.method !== "POST" || (!portfolio && request.headers.get("Origin") !== url.origin)) return json({},403);
       if (!env.ADMIN_PASSWORD) return json({},503);
       if (!await authorized(request,env)) return json({},401);
       const expiry = String(Date.now()+15*60000);
@@ -231,28 +249,11 @@ export default {
     if (["/admin","/admin/","/dashboard.html"].includes(url.pathname)) return Response.redirect(url.origin+"/?admin",302);
     if (url.pathname === "/api/session") return json({expires:env.ADMIN_PASSWORD ? await hasSession(request,env.ADMIN_PASSWORD) : 0});
     if (url.pathname === "/api/logout") {
-      if (request.method !== "POST" || request.headers.get("Origin") !== url.origin) return json({},403);
+      if (request.method !== "POST" || (!portfolio && request.headers.get("Origin") !== url.origin)) return json({},403);
       return new Response(null,{status:204,headers:{...privateHeaders,"Set-Cookie":"rodi_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"}});
     }
     const admin = url.pathname === "/api/admin";
-    if (!admin && url.pathname !== "/api/impact") {
-      const response = await env.ASSETS.fetch(request);
-      // The deploy workflow sets this URL after verifying the public mirror.
-      const mirror = null /* RODI_PUBLIC_ASSETS */;
-      if (request.cf?.country !== "RU" || !mirror ||
-          !response.headers.get("Content-Type")?.includes("text/html")) return response;
-      const rewrite = attribute => ({element(element) {
-        const path = element.getAttribute(attribute);
-        const file = path.split("?")[0];
-        if (Object.hasOwn(mirror.integrity, file)) {
-          element.setAttribute(attribute, mirror.base + "/" + file);
-          element.setAttribute("integrity", mirror.integrity[file]);
-          element.setAttribute("crossorigin", "anonymous");
-        }
-      }});
-      return new HTMLRewriter().on("script[src]", rewrite("src"))
-        .on('link[rel="stylesheet"]', rewrite("href")).transform(response);
-    }
+    if (!admin && url.pathname !== "/api/impact") return env.ASSETS.fetch(request);
     if (request.method !== "GET") return json({error:"Method not allowed"},405);
     if (admin) {
       if (!env.ADMIN_PASSWORD) return json({error:"Owner access requires the ADMIN_PASSWORD secret."},503);
@@ -268,6 +269,4 @@ export default {
     const response = Response.json(data,{headers:{"Cache-Control":data.metrics.length ? "public, max-age=300" : "no-store"}});
     if (cache && data.metrics.length) ctx.waitUntil(cache.put(key,response.clone()));
     return response;
-  }
-};
-
+}

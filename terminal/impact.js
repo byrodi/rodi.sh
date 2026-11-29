@@ -1,3 +1,7 @@
+function fetchApi(path, options) {
+  const origin = location.hostname === "rodi.sh" ? "https://api.rodi.sh" : location.origin;
+  return fetch(new URL(path, origin), {...options, credentials:"include"});
+}
 let publicImpact;
 const downloadLabels = {en:"downloads", ru:"скачивания", es:"descargas", fr:"téléchargements", de:"Downloads"};
 const snapshotLabels = {en:"snapshot", ru:"снимок", es:"captura", fr:"relevé", de:"Stand"};
@@ -54,7 +58,7 @@ function renderImpact() {
 }
 async function loadImpact() {
   try {
-    const response = await fetch("/api/impact",{signal:AbortSignal.timeout(25000)});
+    const response = await fetchApi("/api/impact",{signal:AbortSignal.timeout(25000)});
     if (response.ok) publicImpact = await response.json();
   } catch { /* The rest of the terminal works offline. */ }
   renderImpact();

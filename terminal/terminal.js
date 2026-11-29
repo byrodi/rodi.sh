@@ -309,7 +309,7 @@ function setOwner(expires) {
 async function syncOwner() {
   const check = ++sessionCheck;
   try {
-    const response = await fetch("/api/session",{cache:"no-store"});
+    const response = await fetchApi("/api/session",{cache:"no-store"});
     const session = await response.json();
     if (check === sessionCheck) setOwner(session.expires);
   } catch { if (check === sessionCheck) setOwner(0); }
@@ -340,7 +340,7 @@ sudo.addEventListener("submit",async event=>{
   secret.value = "";
   secret.readOnly = true;
   try {
-    const response = await fetch("/api/login",{method:"POST",signal:request.signal,
+    const response = await fetchApi("/api/login",{method:"POST",signal:request.signal,
       headers:{Authorization:"Basic "+btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(""))}});
     if (request.signal.aborted) return;
     if (response.ok) {

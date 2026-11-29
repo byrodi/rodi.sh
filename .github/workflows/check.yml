@@ -108,24 +108,6 @@ jobs:
               } + ($prod | {wrangler_config_hash} | with_entries(select(.value != null)))}}' |
             curl -fsS -X PATCH -H "$auth" --json @- "$project" |
             jq -e '.success == true' > /dev/null
-      - uses: actions/checkout@v4
-        with:
-          repository: byrodi/rodi-sh-assets
-          path: public-assets
-          ssh-key: ${{ secrets.PUBLIC_ASSETS_DEPLOY_KEY }}
-      - name: Publish and verify browser assets
-        run: |
-          node .github/scripts/mirror-assets.mjs site public-assets prepare
-          git -C public-assets add .
-          if ! git -C public-assets diff --cached --quiet; then
-            git -C public-assets -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Publish browser assets for $GITHUB_SHA"
-            git -C public-assets push origin HEAD:main
-          fi
-          for attempt in {1..40}; do
-            if node .github/scripts/mirror-assets.mjs site public-assets verify; then exit 0; fi
-            sleep 8
-          done
-          exit 1
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -140,17 +122,43 @@ jobs:
           for attempt in {1..12}; do
             if curl -fsS --max-time 15 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$project" |
                  jq -e --arg sha "$GITHUB_SHA" '.result.canonical_deployment.deployment_trigger.metadata.commit_hash == $sha' > /dev/null &&
-               curl -fsS --max-time 15 "https://rodi.sh/?deploy=$GITHUB_SHA" -o index.html &&
+               curl -fsS --max-time 15 "https://rodi-sh.pages.dev/?deploy=$GITHUB_SHA" -o index.html &&
                grep -Fq 'aria-label="rodi.sh terminal"' index.html &&
-               curl -fsS --max-time 15 "https://rodi.sh/terminal.css?deploy=$GITHUB_SHA" -o terminal.css &&
+               curl -fsS --max-time 15 "https://rodi-sh.pages.dev/terminal.css?deploy=$GITHUB_SHA" -o terminal.css &&
                cmp -s site/terminal.css terminal.css &&
-               [[ "$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' https://rodi.sh/api/admin)" == 401 ]]; then
+               [[ "$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' https://rodi-sh.pages.dev/api/admin)" == 401 ]]; then
               exit 0
             fi
             sleep 5
           done
           echo 'The production page or guest access check failed.'
           exit 1
+
+      - name: Prepare public website
+        run: |
+          mkdir -p public/admin
+          cp site/index.html site/terminal.css site/rodi.svg public/
+          for script in catalog projects github locales readme impact owner terminal; do
+            cp "site/$script.js" public/
+          done
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/?admin">' > public/admin/index.html
+          cp public/admin/index.html public/dashboard.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  pages:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish
 
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.version != ''
