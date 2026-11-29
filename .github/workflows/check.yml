@@ -1,18 +1,163 @@
-name: Check portfolio
-on: [push, pull_request]
+name: Test, deploy and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional release version, for example 0.1.0'
+        type: string
+        required: false
+
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'rodi-production' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
-  verify:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/setup-python@v5
+      - run: node --test terminal/tests/*.test.mjs
+      - name: Build Pages archive
+        run: |
+          git archive --format=zip --mtime="$(git show -s --format=%cI HEAD)" --output=rodi.sh-pages.zip HEAD:terminal . ':(exclude)tests' ':(exclude)tests/**'
+          unzip -tq rodi.sh-pages.zip
+      - uses: actions/upload-artifact@v4
         with:
-          python-version: '3.12'
-      - run: node test-analytics.mjs
-      - run: python package-pages.py
-      - run: python package-pages.py --verify
+          name: rodi-sh-pages
+          path: rodi.sh-pages.zip
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || { echo 'main has moved. Deploy its latest run.'; exit 1; }
+          if [[ -n "$VERSION" && ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'Enter the version as major.minor.patch.'
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: rodi-sh-pages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare deployment
+        run: |
+          unzip -q rodi.sh-pages.zip -d site
+          npm install --prefix "$RUNNER_TEMP/pages-cli" --no-audit --no-fund wrangler@4.166.0
+          echo "$RUNNER_TEMP/pages-cli/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Update production runtime secrets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ANALYTICS_GITHUB_TOKEN: ${{ secrets.ANALYTICS_GITHUB_TOKEN }}
+          MODIO_API_KEY: ${{ secrets.MODIO_API_KEY }}
+          MODIO_TOKEN: ${{ secrets.MODIO_TOKEN }}
+          PROJECT_ANALYTICS: ${{ secrets.PROJECT_ANALYTICS }}
+          APPOINT_METRICS_TOKEN: ${{ secrets.APPOINT_METRICS_TOKEN }}
+        run: |
+          : "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in repository secrets}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID in repository secrets}"
+          : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN in repository secrets}"
+          project="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/rodi-sh"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          curl -fsS -H "$auth" "$project" |
+            jq -ce '
+              .result.deployment_configs.production as $prod |
+              select($prod != null) |
+              {
+                ADMIN_PASSWORD: env.ADMIN_PASSWORD,
+                GITHUB_TOKEN: env.ANALYTICS_GITHUB_TOKEN,
+                MODIO_API_KEY: env.MODIO_API_KEY,
+                MODIO_TOKEN: env.MODIO_TOKEN,
+                PROJECT_ANALYTICS: env.PROJECT_ANALYTICS,
+                APPOINT_METRICS_TOKEN: env.APPOINT_METRICS_TOKEN
+              } | with_entries(
+                .key as $key | select((.value // "") != "" or ($prod.env_vars // {} | has($key))) |
+                .value |= if (. // "") == "" then null else {type: "secret_text", value: .} end
+              ) | {deployment_configs: {production: {
+                env_vars: .
+              } + ($prod | {wrangler_config_hash} | with_entries(select(.value != null)))}}' |
+            curl -fsS -X PATCH -H "$auth" --json @- "$project" |
+            jq -e '.success == true' > /dev/null
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: wrangler pages deploy site --project-name rodi-sh --branch main --commit-hash "$GITHUB_SHA"
+      - name: Verify live production
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          project="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/rodi-sh"
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 15 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$project" |
+                 jq -e --arg sha "$GITHUB_SHA" '.result.canonical_deployment.deployment_trigger.metadata.commit_hash == $sha' > /dev/null &&
+               curl -fsS --max-time 15 "https://rodi.sh/?deploy=$GITHUB_SHA" -o index.html &&
+               grep -Fq 'aria-label="rodi.sh terminal"' index.html &&
+               curl -fsS --max-time 15 "https://rodi.sh/terminal.css?deploy=$GITHUB_SHA" -o terminal.css &&
+               cmp -s site/terminal.css terminal.css &&
+               [[ "$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' https://rodi.sh/api/admin)" == 401 ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'The production page or guest access check failed.'
+          exit 1
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+    needs: deploy
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rodi-sh-pages
+      - name: Publish the deployed archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > /dev/null 2>&1; then
+            existing=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+            [[ "$existing" == "$GITHUB_SHA" ]] || { echo 'Tag points to a different commit.'; exit 1; }
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets > release.json 2>/dev/null; then
+            if jq -e '.assets[] | select(.name == "rodi.sh-pages.zip")' release.json > /dev/null; then
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern rodi.sh-pages.zip --dir prior
+              cmp rodi.sh-pages.zip prior/rodi.sh-pages.zip
+            else
+              gh release upload "$tag" rodi.sh-pages.zip --repo "$GITHUB_REPOSITORY"
+            fi
+            if jq -e '.isDraft' release.json > /dev/null; then
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+            fi
+            exit 0
+          fi
+          gh release create "$tag" rodi.sh-pages.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$tag" --generate-notes

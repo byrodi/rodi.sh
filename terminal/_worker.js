@@ -113,9 +113,13 @@ async function distribution(repos, env) {
       const slug = /^https:\/\/mod\.io\/g\/drg\/m\/([\w-]+)\/?$/.exec(homepage || "")?.[1] || saved?.[0];
       let mod;
       if (slug) {
-        mod = await readSource("mod.io",env.MODIO_API_KEY,async () => {
-          const params = new URLSearchParams({name_id:slug,api_key:env.MODIO_API_KEY});
-          const res = await fetch("https://api.mod.io/v1/games/2475/mods?"+params,{signal:AbortSignal.timeout(6000)});
+        mod = await readSource("mod.io", env.MODIO_API_KEY || env.MODIO_TOKEN, async () => {
+          const url = new URL("https://g-2475.modapi.io/v1/games/2475/mods");
+          url.searchParams.set("name_id", slug);
+          const headers = {Accept: "application/json"};
+          if (env.MODIO_API_KEY) url.searchParams.set("api_key", env.MODIO_API_KEY);
+          else headers.Authorization = "Bearer " + env.MODIO_TOKEN;
+          const res = await fetch(url, {headers, redirect: "error", signal: AbortSignal.timeout(6000)});
           if (!res.ok) throw Error();
           const match = (await res.json()).data.find(m=>m.name_id===slug);
           return {downloads:count(match.stats.downloads_total), subscribers:count(match.stats.subscribers_total)};
