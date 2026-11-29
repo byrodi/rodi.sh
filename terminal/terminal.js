@@ -51,11 +51,12 @@ function example(parent, command, label) {
   const row = line(parent, "", "example");
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = command === "find" ? "find <project>" : command;
+  const needsProject = command === "find" || command === "open";
+  button.textContent = needsProject ? command + " <project>" : command;
   button.addEventListener("click", () => {
-    if (command === "find") {
+    if (needsProject) {
       finishOutput?.();
-      input.value = "find ";
+      input.value = command + " ";
       historyIndex = historyLines.length;
       draft = input.value;
       input.focus();
@@ -239,7 +240,7 @@ function execute(raw) {
   } else if(cmd==="open") {
     const r=ranked().find(r=>r.name.toLowerCase()===arg || title(r).toLowerCase()===arg) || (view.kind==="list" && /^\d+$/.test(arg) && view.items[Number(arg)-1]);
     if(r) move({kind:"project",repo:r},parent);
-    else line(parent,t("Try open tidebot, or type projects to choose by number.","Попробуйте открыть tidebot или введите проекты для выбора по номеру."));
+    else line(parent,t("Type projects to choose a project.","Введите projects для выбора проекта."));
   } else if(cmd==="contact") move({kind:"contact"},parent);
   else if(cmd==="go" && Object.hasOwn(links,arg)) { if (!restoring) location.assign(links[arg]); }
   else if(cmd==="next" || cmd==="prev") {
@@ -260,7 +261,7 @@ function execute(raw) {
     if (owner) ownerHelp(parent);
     for(const [cmd,en,ru] of [
       ...starter.filter(([cmd])=>cmd!=="help"),
-      ["open tidebot","Read about one project","Открыть описание проекта"],
+      ["open","Read about one project","Открыть описание проекта"],
       ["projects games","Filter by games, apps, tools or archive","Группы: games, apps, tools, archive"],
       ["menu","Home","В начало"],["back","Go back","Назад"],
       ["next","Next page","Следующая страница"],["prev","Previous page","Предыдущая страница"],
@@ -270,8 +271,6 @@ function execute(raw) {
       ["admin","Owner analytics","Аналитика владельца"],
       ["history","Command history","История команд"],["clear","Clear screen","Очистить экран"]
     ]) example(parent,cmd,t(en,ru));
-    line(parent,t("Visit an address shown by contact","Перейти по адресу из contact")+" — go telegram","note");
-    line(parent,t("Tab completes a unique match. ↑ and ↓ recall commands.","Tab дополняет команду. ↑ и ↓ листают историю."),"note");
   } else if(cmd==="status" || cmd==="refresh") {
     const status=line(parent,t("Reading catalog…","Читаю каталог…"));
     const show=()=>{status.textContent=[

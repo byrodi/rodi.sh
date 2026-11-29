@@ -16,8 +16,8 @@ label{white-space:nowrap}
 input{min-width:2ch;flex:1;background:transparent;color:inherit;font:inherit;caret-color:#efaac5;border:0;outline:0;padding:0}
 .readme-preview img{display:block;width:auto;height:auto;max-width:min(100%,1080px);max-height:75svh;margin:.75em 0}
 #guide{margin-top:1.5em}.option{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .8em;line-height:1.8}.index{color:#efaac5}.option-name{color:#eee6ed}.detail,.note{color:#b4a5ba}.detail{font-size:.9em;overflow-wrap:anywhere;min-width:0}.note{margin-top:.7em;font-size:.92em}.section-title{color:#efabc6;margin:.4em 0}.manual,.multiline{white-space:pre-wrap}input::placeholder{color:#a095a6}form:focus-within label{color:#c5e6d0}
-.example{display:grid;grid-template-columns: 15ch minmax(0,1fr);align-items:baseline;column-gap:1.4ch;max-width:76ch}
-.example button{justify-self:start;margin:0;padding:.18em 0;border:0;background:transparent;color:#efabc6;cursor:pointer;font:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:.22em}
+.example{display:grid;grid-template-columns:20ch minmax(0,1fr);align-items:baseline;column-gap:1.4ch;max-width:76ch}
+.example button{text-align:left;justify-self:start;margin:0;padding:.18em 0;border:0;background:transparent;color:#efabc6;cursor:pointer;font:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:.22em}
 .example button:hover,.example button:focus-visible{color:#ffe2ed}
 .example button:focus-visible{outline:1px solid currentColor;outline-offset:2px}
 @media(pointer:coarse){.example button{min-height:40px}}
@@ -28,7 +28,7 @@ form.printing{opacity:0}
 @media(max-width:520px){
   .option{grid-template-columns:2.5ch minmax(0,1fr)}
   .option .detail{grid-column:2}
-  .example{grid-template-columns:14ch minmax(0,1fr);column-gap:1ch}
+  .example{grid-template-columns:minmax(0,1fr);margin-bottom:.4em}
 }
 
 .actionable,.listing button,.entry>button,#output>button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;text-align:left}
