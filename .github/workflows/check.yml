@@ -108,6 +108,24 @@ jobs:
               } + ($prod | {wrangler_config_hash} | with_entries(select(.value != null)))}}' |
             curl -fsS -X PATCH -H "$auth" --json @- "$project" |
             jq -e '.success == true' > /dev/null
+      - uses: actions/checkout@v4
+        with:
+          repository: byrodi/rodi-sh-assets
+          path: public-assets
+          ssh-key: ${{ secrets.PUBLIC_ASSETS_DEPLOY_KEY }}
+      - name: Publish and verify browser assets
+        run: |
+          node .github/scripts/mirror-assets.mjs site public-assets prepare
+          git -C public-assets add .
+          if ! git -C public-assets diff --cached --quiet; then
+            git -C public-assets -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Publish browser assets for $GITHUB_SHA"
+            git -C public-assets push origin HEAD:main
+          fi
+          for attempt in {1..40}; do
+            if node .github/scripts/mirror-assets.mjs site public-assets verify; then exit 0; fi
+            sleep 8
+          done
+          exit 1
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
