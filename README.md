@@ -26,7 +26,7 @@ Run the worker tests from the repository root with Node.js 24.
 node --test "terminal/tests/*.test.mjs"
 ```
 
-GitHub Actions tests pushes to `main` and deploys the terminal to [rodi.sh](https://rodi.sh). The production upload excludes the test suite. Configure repository secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (Cloudflare Pages Edit) and `ADMIN_PASSWORD`. To publish a release, run the workflow on `main` with a version such as `0.1.0`. After the production check passes, the workflow tags that commit and attaches its Pages archive to the release.
+GitHub Actions tests pushes to `main` and publishes the terminal to [rodi.sh](https://rodi.sh) on GitHub Pages. The Cloudflare Pages Worker serves sessions and analytics at `api.rodi.sh`. The production upload excludes the test suite. Configure repository secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (Cloudflare Pages Edit) and `ADMIN_PASSWORD`. To publish a release, run the workflow on `main` with a version such as `0.1.0`. After the production check passes, the workflow tags that commit and attaches its Pages archive to the release.
 
 ## Analytics integrations
 

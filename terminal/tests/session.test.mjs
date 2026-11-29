@@ -30,3 +30,23 @@ test("same-origin login establishes a private session and logout clears its cook
   assert.match(logout.headers.get("Set-Cookie"), /rodi_admin=;.*Max-Age=0/);
   assert.equal((await (await request("/api/session", env)).json()).expires, 0);
 });
+
+test("the portfolio can establish an API session across subdomains", async () => {
+  const api = "https://api.rodi.sh/api";
+  const headers = { Origin: "https://rodi.sh", ...credentials };
+  const preflight = await request(api + "/login", env, { method: "OPTIONS", headers });
+  assert.equal(preflight.status, 204);
+  assert.match(preflight.headers.get("Access-Control-Allow-Headers"), /Authorization/i);
+  const login = await request(api + "/login", env, { method: "POST", headers });
+  assert.equal(login.status, 204);
+  assert.equal(login.headers.get("Access-Control-Allow-Origin"), headers.Origin);
+  assert.equal(login.headers.get("Access-Control-Allow-Credentials"), "true");
+  const cookie = login.headers.get("Set-Cookie").split(";")[0];
+  const session = await request(api + "/session", env, { headers: { Origin: headers.Origin, Cookie: cookie } });
+  assert.ok((await session.json()).expires > Date.now());
+  const foreign = await request(api + "/logout", env, {
+    method: "POST", headers: { Origin: "https://example.com", Cookie: cookie }
+  });
+  assert.equal(foreign.status, 403);
+  assert.equal(foreign.headers.get("Access-Control-Allow-Origin"), null);
+});

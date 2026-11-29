@@ -219,54 +219,56 @@ async function hasSession(request, secret) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const portfolio = url.origin === "https://api.rodi.sh" &&
-      request.headers.get("Origin") === "https://rodi.sh";
-    if (!portfolio || !url.pathname.startsWith("/api/")) return handleRequest(request, env, ctx);
-    const response = request.method === "OPTIONS"
+    if (url.origin !== "https://api.rodi.sh" || !url.pathname.startsWith("/api/")) {
+      return handleRequest(request, env, ctx);
+    }
+    const portfolio = request.headers.get("Origin") === "https://rodi.sh";
+    const response = portfolio && request.method === "OPTIONS"
       ? new Response(null, {status:204})
-      : await handleRequest(request, env, ctx, true);
+      : await handleRequest(request, env, ctx, portfolio);
     const result = new Response(response.body, response);
+    result.headers.append("Vary","Origin");
+    if (!portfolio) return result;
     result.headers.set("Access-Control-Allow-Origin","https://rodi.sh");
     result.headers.set("Access-Control-Allow-Credentials","true");
     result.headers.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");
     result.headers.set("Access-Control-Allow-Headers","Authorization, Content-Type");
-    result.headers.append("Vary","Origin");
     return result;
   }
 };
 
 async function handleRequest(request, env, ctx, portfolio = false) {
-    const url = new URL(request.url);
-    if (url.pathname === "/api/login") {
-      if (request.method !== "POST" || (!portfolio && request.headers.get("Origin") !== url.origin)) return json({},403);
-      if (!env.ADMIN_PASSWORD) return json({},503);
-      if (!await authorized(request,env)) return json({},401);
-      const expiry = String(Date.now()+15*60000);
-      const signature = await sessionSignature(env.ADMIN_PASSWORD,expiry);
-      return new Response(null,{status:204,headers:{...privateHeaders,
-        "Set-Cookie":"rodi_admin="+expiry+"."+signature+"; HttpOnly; SameSite=Strict; Path=/"+(url.protocol==="https:"?"; Secure":"")}});
-    }
-    if (["/admin","/admin/","/dashboard.html"].includes(url.pathname)) return Response.redirect(url.origin+"/?admin",302);
-    if (url.pathname === "/api/session") return json({expires:env.ADMIN_PASSWORD ? await hasSession(request,env.ADMIN_PASSWORD) : 0});
-    if (url.pathname === "/api/logout") {
-      if (request.method !== "POST" || (!portfolio && request.headers.get("Origin") !== url.origin)) return json({},403);
-      return new Response(null,{status:204,headers:{...privateHeaders,"Set-Cookie":"rodi_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"}});
-    }
-    const admin = url.pathname === "/api/admin";
-    if (!admin && url.pathname !== "/api/impact") return env.ASSETS.fetch(request);
-    if (request.method !== "GET") return json({error:"Method not allowed"},405);
-    if (admin) {
-      if (!env.ADMIN_PASSWORD) return json({error:"Owner access requires the ADMIN_PASSWORD secret."},503);
-      const access = await hasSession(request,env.ADMIN_PASSWORD) || await authorized(request,env);
-      if (!access) return json({},401);
-      return json(await collect(env,true,url.origin));
-    }
-    const key = new Request(url.origin + "/api/impact?v=7");
-    const cache = globalThis.caches?.default;
-    const hit = await cache?.match(key);
-    if (hit) return hit;
-    const data = await collect(env,false,url.origin);
-    const response = Response.json(data,{headers:{"Cache-Control":data.metrics.length ? "public, max-age=300" : "no-store"}});
-    if (cache && data.metrics.length) ctx.waitUntil(cache.put(key,response.clone()));
-    return response;
+  const url = new URL(request.url);
+  if (url.pathname === "/api/login") {
+    if (request.method !== "POST" || (!portfolio && request.headers.get("Origin") !== url.origin)) return json({},403);
+    if (!env.ADMIN_PASSWORD) return json({},503);
+    if (!await authorized(request,env)) return json({},401);
+    const expiry = String(Date.now()+15*60000);
+    const signature = await sessionSignature(env.ADMIN_PASSWORD,expiry);
+    return new Response(null,{status:204,headers:{...privateHeaders,
+      "Set-Cookie":"rodi_admin="+expiry+"."+signature+"; HttpOnly; SameSite=Strict; Path=/"+(url.protocol==="https:"?"; Secure":"")}});
+  }
+  if (["/admin","/admin/","/dashboard.html"].includes(url.pathname)) return Response.redirect(url.origin+"/?admin",302);
+  if (url.pathname === "/api/session") return json({expires:env.ADMIN_PASSWORD ? await hasSession(request,env.ADMIN_PASSWORD) : 0});
+  if (url.pathname === "/api/logout") {
+    if (request.method !== "POST" || (!portfolio && request.headers.get("Origin") !== url.origin)) return json({},403);
+    return new Response(null,{status:204,headers:{...privateHeaders,"Set-Cookie":"rodi_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"}});
+  }
+  const admin = url.pathname === "/api/admin";
+  if (!admin && url.pathname !== "/api/impact") return env.ASSETS.fetch(request);
+  if (request.method !== "GET") return json({error:"Method not allowed"},405);
+  if (admin) {
+    if (!env.ADMIN_PASSWORD) return json({error:"Owner access requires the ADMIN_PASSWORD secret."},503);
+    const access = await hasSession(request,env.ADMIN_PASSWORD) || await authorized(request,env);
+    if (!access) return json({},401);
+    return json(await collect(env,true,url.origin));
+  }
+  const key = new Request(url.origin + "/api/impact?v=7");
+  const cache = globalThis.caches?.default;
+  const hit = await cache?.match(key);
+  if (hit) return hit;
+  const data = await collect(env,false,url.origin);
+  const response = Response.json(data,{headers:{"Cache-Control":data.metrics.length ? "public, max-age=300" : "no-store"}});
+  if (cache && data.metrics.length) ctx.waitUntil(cache.put(key,response.clone()));
+  return response;
 }
