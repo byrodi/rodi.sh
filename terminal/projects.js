@@ -35,7 +35,7 @@ const projects = [
   {
     id: "dwarf-builds-web", name: "Dwarf Builds Web", group: "games",
     description: "Веб-каталог билдов Deep Rock Galactic с кодами для импорта в мод.",
-    url: "https://dwarfbuilds.pages.dev/", action: "Открыть каталог", image: "dwarf-web", alt: "Веб-каталог Dwarf Builds",
+    url: "https://dwarfbuilds.rodi.sh/", action: "Открыть каталог", image: "dwarf-web", alt: "Веб-каталог Dwarf Builds",
   },
   {
     id: "personaltube", name: "PersonalTube", group: "apps",
