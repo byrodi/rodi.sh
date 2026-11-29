@@ -95,7 +95,7 @@ for (const [mode, bindings] of [
       const url = new URL(input);
       assert.ok(!url.href.includes("fixture-token"));
       if (url.hostname === "g-2475.modapi.io") {
-        assert.equal(options.redirect, "error");
+        assert.equal(options.redirect, "manual");
         assert.equal(url.searchParams.get("api_key"), bindings.MODIO_API_KEY ?? null);
         assert.equal(new Headers(options.headers).get("Authorization"),
           bindings.MODIO_API_KEY ? null : "Bearer fixture-token");

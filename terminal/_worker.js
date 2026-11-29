@@ -47,7 +47,7 @@ async function projectSources(env, admin) {
       const url = new URL(config.url);
       if (url.protocol !== "https:") throw Error("HTTPS required");
       const headers = env[config.tokenBinding] ? {Authorization:"Bearer " + env[config.tokenBinding]} : {};
-      const response = await fetch(url,{headers,redirect:"error",signal:AbortSignal.timeout(6000)});
+      const response = await fetch(url,{headers,redirect:"manual",signal:AbortSignal.timeout(6000)});
       if (!response.ok) throw Error("Source unavailable");
       const data = await response.json();
       return {activeUsers30d:count(data.activeUsers30d)};
@@ -119,7 +119,7 @@ async function distribution(repos, env) {
           const headers = {Accept: "application/json"};
           if (env.MODIO_API_KEY) url.searchParams.set("api_key", env.MODIO_API_KEY);
           else headers.Authorization = "Bearer " + env.MODIO_TOKEN;
-          const res = await fetch(url, {headers, redirect: "error", signal: AbortSignal.timeout(6000)});
+          const res = await fetch(url, {headers, redirect: "manual", signal: AbortSignal.timeout(6000)});
           if (!res.ok) throw Error();
           const match = (await res.json()).data.find(m=>m.name_id===slug);
           return {downloads:count(match.stats.downloads_total), subscribers:count(match.stats.subscribers_total)};
@@ -243,7 +243,7 @@ export default {
       if (!access) return json({},401);
       return json(await collect(env,true,url.origin));
     }
-    const key = new Request(url.origin + "/api/impact?v=6");
+    const key = new Request(url.origin + "/api/impact?v=7");
     const cache = globalThis.caches?.default;
     const hit = await cache?.match(key);
     if (hit) return hit;
