@@ -1,0 +1,97 @@
+{
+  "dance-wheel-drg": {
+    "category": "Mods",
+    "surface": 5
+  },
+  "dwarf-builds-drg": {
+    "category": "Mods",
+    "surface": 0,
+    "modUrl": "https://mod.io/g/drg/m/dwarf-builds",
+    "observations": {
+      "2026-11-29": 688,
+      "2026-12-22": 4119,
+      "2026-12-23": 4131
+    }
+  },
+  "dwarf-builds-web": {
+    "category": "Web",
+    "surface": 3
+  },
+  "easyappoint.online": {
+    "category": "Apps",
+    "surface": 5
+  },
+  "github-publish": {
+    "category": "Tools",
+    "surface": 3
+  },
+  "java-code-style": {
+    "category": "Tools",
+    "surface": 7
+  },
+  "personaltube": {
+    "category": "Apps",
+    "surface": 6
+  },
+  "proxyrun-releases": {
+    "category": "Apps",
+    "surface": 7
+  },
+  "rodi.sh": {
+    "category": "Web",
+    "surface": 8
+  },
+  "shout-wheel-drg": {
+    "category": "Mods",
+    "surface": 8,
+    "modUrl": "https://mod.io/g/drg/m/shout-wheel",
+    "observations": {
+      "2026-12-22": 1392,
+      "2026-12-23": 1395
+    }
+  },
+  "sketchdraw": {
+    "category": "Tools",
+    "surface": 5
+  },
+  "smart-laser-pointer-drg": {
+    "category": "Mods",
+    "surface": 4,
+    "modUrl": "https://mod.io/g/drg/m/smart-laser-pointer",
+    "observations": {
+      "2026-11-29": 429,
+      "2026-12-22": 2782,
+      "2026-12-23": 2793
+    }
+  },
+  "swarm-it": {
+    "category": "Tools",
+    "surface": 6
+  },
+  "tidebot": {
+    "category": "Games",
+    "surface": 1
+  },
+  "typescript-code-style": {
+    "category": "Tools",
+    "surface": 0
+  },
+  "umbra-shadows-drg": {
+    "category": "Mods",
+    "surface": 2,
+    "modUrl": "https://mod.io/g/drg/m/umbra-shadows",
+    "observations": {
+      "2026-11-29": 604,
+      "2026-12-22": 1365,
+      "2026-12-23": 1368
+    }
+  },
+  "wynncard": {
+    "category": "Tools",
+    "surface": 1
+  },
+  "wynncraft-collection": {
+    "category": "Web",
+    "surface": 4
+  }
+}

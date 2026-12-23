@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="482" height="172" viewBox="-11 -61 482 172" role="img" aria-label="rodi.">
+  <g fill="none" stroke="#fdf9f8" stroke-width="22" stroke-linecap="round">
+    <path d="M0 100V50A50 50 0 0 1 50 0H58M354 -50V100M406 0V100"/>
+    <circle cx="156" cy="50" r="50"/>
+    <circle cx="304" cy="50" r="50"/>
+  </g>
+  <circle cx="406" cy="-45" r="13" fill="#fdf9f8"/>
+  <circle cx="457" cy="97" r="14" fill="#ff9bb3"/>
+</svg>
