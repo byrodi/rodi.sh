@@ -30,6 +30,18 @@ jobs:
           package-manager-cache: false
       - name: Run offline tests
         run: node --test engine/*.test.mjs *.test.mjs
+      - name: Carry forward the last published mod.io observations
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p dist
+          if curl --fail --silent --show-error --retry 2 --max-time 25 --max-filesize 10000000 \
+            https://rodi.sh/universe.json -o "$RUNNER_TEMP/previous.json" &&
+            node --input-type=module -e "import './engine/web/feed.js'; import { readFileSync } from 'node:fs'; UniverseFeed.parse(readFileSync(process.argv[1], 'utf8'))" "$RUNNER_TEMP/previous.json"
+          then
+            mv "$RUNNER_TEMP/previous.json" dist/universe.json
+          else
+            echo "Using the checked-in history for this build."
+          fi
       - name: Refresh public data
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:

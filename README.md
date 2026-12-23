@@ -20,7 +20,7 @@ Open [the preview](http://127.0.0.1:4173/) and press Ctrl+C to stop the server. 
 
 - [portfolio.mjs](portfolio.mjs) sets the GitHub account, profile, contact links, wordmark and filters. New public, non-archived repositories appear automatically. Forks and the profile README are excluded.
 - [annotations.json](annotations.json) preserves the chosen surfaces, categories and dated download observations. A repository does not need an entry.
-- [metrics.mjs](metrics.mjs) adds public mod.io counts from [the impact endpoint](https://api.rodi.sh/api/impact). It ignores any duplicate GitHub totals from that endpoint. Dated observations provide a fallback.
+- [metrics.mjs](metrics.mjs) adds public mod.io counts from [the impact endpoint](https://api.rodi.sh/api/impact). It ignores any duplicate GitHub totals from that endpoint. Each build carries over daily observations from the last published feed. Offline snapshots keep their original dates. If the previous site is unavailable, the build uses the checked-in observations.
 - The [Pages workflow](.github/workflows/pages.yml) runs after pushes to main, manually and on an hourly schedule. It publishes only `dist/`. The browser polls the resulting [universe.json](https://rodi.sh/universe.json) once a minute. A failed GitHub build leaves the last deployment live.
 
 The public API runs separately. The Pages workflow does not modify Cloudflare, use the owner's mod.io credentials or publish build-time secrets.

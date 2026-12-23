@@ -107,3 +107,29 @@ test('failed or incomplete responses keep dated observations and never expose er
     offline,
   );
 });
+
+test('an older impact snapshot cannot overwrite a newer recorded count', async () => {
+  const name = 'umbra-shadows-drg';
+  const fallback = {
+    ...metric,
+    project: name,
+    url: 'https://mod.io/g/drg/m/umbra-shadows',
+    value: 604,
+    snapshot: '2026-11-29',
+  };
+  const data = { projects: [{ id: name, downloads: 40 }] };
+  const {
+    projects: [mod],
+  } = await withMetrics(data, { fetch: response([fallback]) });
+  assert.equal(mod.downloads, 1408);
+  assert.deepEqual(mod.history.at(-1), { date: '2026-12-23', downloads: 1368 });
+  assert.equal(mod.history.filter((s) => s.date === '2026-11-29').length, 1);
+});
+
+test('previous builds fill gaps without reviving deleted repositories or duplicate downloads', async () => {
+  const previous = await withMetrics(feed, { fetch: response([metric]) });
+  const output = await withMetrics({ projects: [project] }, { fetch: response([]), previous });
+  assert.equal(output.projects.length, 1);
+  assert.equal(output.projects[0].downloads, 4411);
+  assert.deepEqual(output.projects[0].history.at(-1), { date: '2026-12-24', downloads: 4300 });
+});

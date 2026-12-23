@@ -29,7 +29,7 @@ export default {
       },
     ],
   },
-  async enrich(feed) {
-    return withMetrics(feed);
+  async enrich(feed, { previous } = {}) {
+    return withMetrics(feed, { previous });
   },
 };
